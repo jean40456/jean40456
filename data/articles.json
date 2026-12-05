@@ -1,0 +1,15 @@
+{
+ "config": {
+  "db": ""
+ },
+ "articles": [
+  {
+   "id": "mxaqievd",
+   "date": "2026-12-05",
+   "title": "combien d'atome a un grain de riz",
+   "cat": "physique",
+   "text": "Un grain de riz d'environ 20 mg (0,02 g) contient de l'ordre de 10²¹ à 10²² atome soit environ 1 trilliard, soit un 1 suivi de 21 zéros : 1 000 000 000 000 000 000 000.",
+   "img": "images/mxaqievd-1796494618068.jpg"
+  }
+ ]
+}
