@@ -1,6 +1,6 @@
 {
  "config": {
-  "db": "https://vyncfrhbdtesmfoewfsl.supabase.co/rest/v1",
+  "db": "https://vyncfrhbdtesmfoewfsl.supabase.co",
   "key": "sb_publishable_fjpD7TrxgWNNLFMGBAy32g_LQifRSzD"
  },
  "articles": [
