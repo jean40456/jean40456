@@ -5,6 +5,14 @@
  },
  "articles": [
   {
+   "id": "mxk77o4s",
+   "date": "2026-12-12",
+   "title": "L'oignon vous attaque chimiquement.",
+   "cat": "chimie",
+   "text": "En le coupant, vous libérez un gaz (l'oxyde de propanethial) qui réagit avec l'eau de vos yeux pour former un léger acide irritant, déclenchant aussitôt les larmes",
+   "img": "images/mxk77o4s-1797066865908.jpg"
+  },
+  {
    "id": "mxk75s9x",
    "date": "2026-12-12",
    "title": "L'eau chaude peut geler plus vite que l'eau froide",
