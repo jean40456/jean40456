@@ -15,9 +15,17 @@ button{font:inherit;border:0;border-radius:10px;padding:6px 12px;background:#2b2
 #admin{display:none;max-width:876px;width:calc(100% - 24px);margin:12px auto;background:#e9e7e2}#login,#panel{display:none}
 #admin input,#admin select,#admin textarea{font:inherit;width:100%;margin:4px 0 10px;padding:8px;border:1px solid #0003;border-radius:8px}
 #admin label{display:block;font-weight:600}#msg{font-weight:600}
+.sb{max-width:900px;margin:12px auto 0;padding:0 12px}
+.sb input{font:inherit;width:100%;padding:10px 14px;border:1px solid #0003;border-radius:999px;background:#fff}
+.ia{display:inline-block;margin:12px 0 0;padding:6px 12px;border:1px dashed #2b2b3a88;border-radius:10px;background:#fff9;font-size:.85rem}
+.cm{margin-top:10px;padding-top:8px;border-top:1px solid #0002}.cm h4{margin:0 0 6px}
+.cmt{background:#fff;border-radius:10px;padding:6px 10px;margin:6px 0;white-space:pre-wrap;word-break:break-word}.cmt small{color:#6b6b7b}
+.cm input,.cm textarea{font:inherit;width:100%;margin:4px 0;padding:8px;border:1px solid #0003;border-radius:8px}
 footer{text-align:center;padding:20px;font-size:.85rem}
 </style></head><body>
-<header><h1>🔬 Info sur la science insolite</h1><p>Des sujets étonnants en physique, chimie, tecno et SVT</p></header>
+<header><h1>🔬 Info sur la science insolite</h1><p>Des sujets étonnants en physique, chimie, tecno et SVT</p>
+<div class="ia">🤖 Articles rédigés avec l’aide de l’IA</div>
+<div class="sb"><input id="q" type="search" placeholder="🔎 Rechercher un sujet…" aria-label="Rechercher un sujet" oninput="Q=norm(this.value);render()"></div></header>
 <main></main>
 <section id="admin" class="box">
 <h2>🔐 Espace administrateur</h2><p id="msg"></p>
@@ -63,16 +71,46 @@ function like(id){
   if(db())fetch(`${db()}/likes/${id}.json`,{method:'PUT',body:JSON.stringify({'.sv':{increment:d}})});
   else localStorage.lc=JSON.stringify(likes);
   render()}
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+let Q='',op=new Set(),C={};
+const hit=a=>!Q||norm(a.title+' '+a.text+' '+a.cat).includes(Q);
+const tg=(id,o)=>{if(!Q)o?op.add(id):op.delete(id)};
+async function loadComments(){C={};if(db()){try{C=await(await fetch(db()+'/comments.json')).json()||{}}catch{}}}
+const cmList=id=>Object.values(C[id]||{}).sort((a,b)=>a.d-b.d);
+function cmHtml(id){const l=cmList(id);
+  return `<h4>💬 Commentaires (${l.length})</h4>`+(l.map(c=>`<div class="cmt"><b>${e(c.n)}</b> <small>${new Date(c.d).toLocaleDateString('fr-FR')}</small><br>${e(c.m)}</div>`).join('')||'<em>Soyez le premier à commenter.</em>')}
+function cmBox(id){
+  if(!db())return '<div class="cm"><em>Les commentaires seront disponibles une fois la base Firebase configurée.</em></div>';
+  return `<div class="cm" data-id="${id}"><div class="cl">${cmHtml(id)}</div><input class="cn" maxlength="30" placeholder="Votre pseudo" value="${e(localStorage.cpseudo||'')}"><textarea class="ct" rows="2" maxlength="500" placeholder="Votre commentaire…"></textarea><button onclick="postCm(this)">Envoyer</button></div>`}
+async function postCm(btn){
+  const w=btn.closest('.cm'),id=w.dataset.id,n=w.querySelector('.cn').value.trim(),m=w.querySelector('.ct').value.trim();
+  if(!n||!m)return alert('Indiquez un pseudo et un commentaire.');
+  if(Date.now()-(+localStorage.lastCm||0)<20000)return alert('Patientez quelques secondes avant de poster à nouveau.');
+  const c={n:n.slice(0,30),m:m.slice(0,500),d:Date.now()};
+  btn.disabled=true;
+  try{
+    const r=await fetch(`${db()}/comments/${id}.json`,{method:'POST',body:JSON.stringify(c)});
+    if(!r.ok)throw 0;
+    const k=(await r.json()).name;(C[id]??={})[k]=c;
+    localStorage.lastCm=Date.now();localStorage.cpseudo=n;
+    document.querySelectorAll(`.cm[data-id="${id}"]`).forEach(x=>{x.querySelector('.cl').innerHTML=cmHtml(id)});
+    w.querySelector('.ct').value=''
+  }catch{alert('Impossible d’envoyer le commentaire. Réessayez plus tard.')}
+  btn.disabled=false}
 function card(a){const n=likes[a.id]||0,on=mine.includes(a.id);
-  return `<div class="card"><details><summary>${e(a.title)}</summary>${a.img?`<img src="${e(a.img)}" alt="">`:''}<p>${e(a.text)}</p></details><button class="lk ${on?'on':''}" onclick="like('${a.id}')">${on?'❤️':'🤍'} ${n}</button></div>`}
+  return `<div class="card"><details ${Q||op.has(a.id)?'open':''} ontoggle="tg('${a.id}',this.open)"><summary>${e(a.title)}</summary>${a.img?`<img src="${e(a.img)}" alt="">`:''}<p>${e(a.text)}</p>${cmBox(a.id)}</details><button class="lk ${on?'on':''}" onclick="like('${a.id}')">${on?'❤️':'🤍'} ${n}</button></div>`}
 function render(){
   const top=D.articles.filter(a=>likes[a.id]>0).sort((x,y)=>likes[y.id]-likes[x.id]).slice(0,10); // 10 vedettes max
-  $('main').innerHTML=CATS.map(([k,t])=>{const l=k=='vedette'?top:D.articles.filter(a=>a.cat==k);
-    return `<section class="box ${k}"><h2>${t}</h2><div class="grid">${l.map(card).join('')||'<em>Rien ici pour l’instant.</em>'}</div></section>`}).join('')}
+  const h=CATS.map(([k,t])=>{
+    if(Q&&k=='vedette')return '';
+    const l=(k=='vedette'?top:D.articles.filter(a=>a.cat==k)).filter(hit);
+    if(Q&&!l.length)return '';
+    return `<section class="box ${k}"><h2>${t}</h2><div class="grid">${l.map(card).join('')||'<em>Rien ici pour l’instant.</em>'}</div></section>`}).join('');
+  $('main').innerHTML=h||'<em>Aucun sujet ne correspond à votre recherche.</em>'}
 async function init(){
   try{const r=await fetch(P+'?'+Date.now());if(r.ok)D=await r.json()}catch{}
   D.config??={db:''};D.articles??=[];
-  await loadLikes();render();route()}
+  await loadLikes();await loadComments();render();route()}
 
 /* ---------- Admin (écrit dans le dépôt via l'API GitHub) ---------- */
 async function api(p,method='GET',body){
@@ -87,7 +125,7 @@ async function adminInit(){
   $('#login').style.display=S?'none':'block';$('#panel').style.display=S?'block':'none';
   if(!S){$('#repo').value=guess;return}
   try{const f=await api(P);if(f){D=JSON.parse(ub64(f.content));D.config??={db:''};D.articles??=[]}
-    await loadLikes();render();list();$('#db').value=D.config.db||''}catch(er){say('Erreur : '+er.message)}}
+    await loadLikes();await loadComments();render();list();$('#db').value=D.config.db||''}catch(er){say('Erreur : '+er.message)}}
 async function login(){
   S={repo:$('#repo').value.trim(),token:$('#tok').value.trim()};
   const r=await fetch('https://api.github.com/repos/'+S.repo,{headers:{Authorization:'Bearer '+S.token}});
@@ -111,7 +149,7 @@ function list(){$('#list').innerHTML=D.articles.map(a=>`<div>${e(a.title)} <smal
 function ed(id){const a=D.articles.find(k=>k.id==id);edit=id;$('#t').value=a.title;$('#c').value=a.cat;$('#x').value=a.text;$('#pub').textContent='Enregistrer les modifs';scrollTo(0,$('#admin').offsetTop)}
 async function del(id){if(!confirm('Supprimer ce sujet ?'))return;D.articles=D.articles.filter(a=>a.id!=id);try{await save('Suppression');say('Supprimé.')}catch(er){say('Erreur : '+er.message)}}
 function clearForm(){edit=null;['t','x','i'].forEach(k=>$('#'+k).value='');$('#pub').textContent='Publier'}
-async function saveDb(){D.config.db=$('#db').value.trim().replace(/\/$/,'');try{await save('Config likes');await loadLikes();render();say('✅ Likes partagés activés.')}catch(er){say('Erreur : '+er.message)}}
+async function saveDb(){D.config.db=$('#db').value.trim().replace(/\/$/,'');try{await save('Config likes');await loadLikes();await loadComments();render();say('✅ Likes partagés activés.')}catch(er){say('Erreur : '+er.message)}}
 async function openF(){try{const f=await api($('#fp').value.trim());if(!f)return say('Fichier absent : il sera créé à l’enregistrement.');$('#fx').value=ub64(f.content);say('')}catch(er){say('Erreur : '+er.message)}}
 async function saveF(){try{const p=$('#fp').value.trim();await put(p,b64($('#fx').value),'Édition '+p);say('✅ Fichier enregistré.')}catch(er){say('Erreur : '+er.message)}}
 async function upF(inp){const f=inp.files[0];if(!f)return;
