@@ -25,7 +25,7 @@ footer{text-align:center;padding:20px;font-size:.85rem}
 </style></head><body>
 <header><h1>🔬 Info sur la science insolite</h1><p>Des sujets étonnants en physique, chimie, tecno et SVT</p>
 <div class="ia">🤖 Articles rédigés avec l’aide de l’IA</div>
-<div class="sb"><input id="q" type="search" placeholder="🔎 Rechercher un sujet…" aria-label="Rechercher un sujet" oninput="Q=norm(this.value);render()"></div></header>
+<div class="sb"><input id="q" type="search" name="recherche-sujets" autocomplete="off" placeholder="🔎 Rechercher un sujet…" aria-label="Rechercher un sujet" oninput="Q=norm(this.value);render()"></div></header>
 <main></main>
 <section id="admin" class="box">
 <h2>🔐 Espace administrateur</h2><p id="msg"></p>
@@ -155,5 +155,5 @@ async function saveF(){try{const p=$('#fp').value.trim();await put(p,b64($('#fx'
 async function upF(inp){const f=inp.files[0];if(!f)return;
   const d=await new Promise(r=>{const fr=new FileReader;fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});
   try{await put('files/'+f.name,d,'Ajout '+f.name);say('✅ Envoyé : files/'+f.name)}catch(er){say('Erreur : '+er.message)}}
-onhashchange=route;init();
+$('#q').value='';onhashchange=route;init();
 </script></body></html>
