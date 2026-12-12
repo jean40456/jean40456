@@ -42,8 +42,8 @@ footer{text-align:center;padding:20px;font-size:.85rem}
 <label>Image (facultatif)<input id="i" type="file" accept="image/*"></label>
 <button id="pub" onclick="publish()">Publier</button> <button class="lk" onclick="clearForm()">Annuler</button>
 <h3>Mes sujets</h3><div id="list"></div>
-<h3>Likes partagés (Firebase, facultatif)</h3>
-<input id="db" placeholder="https://mon-projet-default-rtdb.firebaseio.com"><button onclick="saveDb()">Enregistrer</button>
+<h3>Likes et commentaires partagés (Supabase, facultatif)</h3>
+<input id="db" placeholder="URL du projet : https://xxxx.supabase.co"><input id="dk" placeholder="Clé publique (anon public ou publishable)"><button onclick="saveDb()">Enregistrer</button>
 <h3>Fichiers du site</h3>
 <input id="fp" placeholder="ex : data/articles.json"><button onclick="openF()">Ouvrir</button>
 <textarea id="fx" rows="6"></textarea><button onclick="saveF()">Enregistrer le fichier</button>
@@ -58,29 +58,29 @@ const P='data/articles.json',say=t=>$('#msg').textContent=t;
 const b64=s=>btoa(unescape(encodeURIComponent(s))),ub64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
 const hn=location.hostname,seg=location.pathname.split('/')[1]||'',guess=hn.endsWith('github.io')?hn.split('.')[0]+'/'+(seg&&!seg.includes('.')?seg:hn):'';
 let D={config:{db:''},articles:[]},likes={},mine=JSON.parse(localStorage.mine||'[]'),S=JSON.parse(localStorage.adm||'null'),edit=null;
-const db=()=>(D.config.db||'').replace(/\/$/,'');
+const db=()=>(D.config.db||'').replace(/\/$/,''),key=()=>D.config.key||'',H=()=>({apikey:key(),...(key().startsWith('eyJ')?{Authorization:'Bearer '+key()}:{}),'Content-Type':'application/json'});
 
 /* ---------- Site public ---------- */
 async function loadLikes(){
-  if(db()){try{likes=await(await fetch(db()+'/likes.json')).json()||{}}catch{}}
+  if(db()){try{likes={};(await(await fetch(db()+'/rest/v1/likes?select=id,n',{headers:H()})).json()).forEach(r=>likes[r.id]=r.n)}catch{}}
   else likes=JSON.parse(localStorage.lc||'{}')}
 function like(id){
   const on=mine.includes(id),d=on?-1:1;
   mine=on?mine.filter(k=>k!=id):[...mine,id];localStorage.mine=JSON.stringify(mine);
   likes[id]=Math.max(0,(likes[id]||0)+d);
-  if(db())fetch(`${db()}/likes/${id}.json`,{method:'PUT',body:JSON.stringify({'.sv':{increment:d}})});
+  if(db())fetch(`${db()}/rest/v1/rpc/like_add`,{method:'POST',headers:H(),body:JSON.stringify({aid:id,d})});
   else localStorage.lc=JSON.stringify(likes);
   render()}
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 let Q='',op=new Set(),C={};
 const hit=a=>!Q||norm(a.title+' '+a.text+' '+a.cat).includes(Q);
 const tg=(id,o)=>{if(!Q)o?op.add(id):op.delete(id)};
-async function loadComments(){C={};if(db()){try{C=await(await fetch(db()+'/comments.json')).json()||{}}catch{}}}
-const cmList=id=>Object.values(C[id]||{}).sort((a,b)=>a.d-b.d);
+async function loadComments(){C={};if(db()){try{(await(await fetch(db()+'/rest/v1/comments?select=article,name,msg,created_at&order=created_at.asc',{headers:H()})).json()).forEach(r=>(C[r.article]??=[]).push({n:r.name,m:r.msg,d:Date.parse(r.created_at)}))}catch{}}}
+const cmList=id=>(C[id]||[]).slice().sort((a,b)=>a.d-b.d);
 function cmHtml(id){const l=cmList(id);
   return `<h4>💬 Commentaires (${l.length})</h4>`+(l.map(c=>`<div class="cmt"><b>${e(c.n)}</b> <small>${new Date(c.d).toLocaleDateString('fr-FR')}</small><br>${e(c.m)}</div>`).join('')||'<em>Soyez le premier à commenter.</em>')}
 function cmBox(id){
-  if(!db())return '<div class="cm"><em>Les commentaires seront disponibles une fois la base Firebase configurée.</em></div>';
+  if(!db())return '<div class="cm"><em>Les commentaires seront disponibles une fois la base de données configurée.</em></div>';
   return `<div class="cm" data-id="${id}"><div class="cl">${cmHtml(id)}</div><input class="cn" maxlength="30" placeholder="Votre pseudo" value="${e(localStorage.cpseudo||'')}"><textarea class="ct" rows="2" maxlength="500" placeholder="Votre commentaire…"></textarea><button onclick="postCm(this)">Envoyer</button></div>`}
 async function postCm(btn){
   const w=btn.closest('.cm'),id=w.dataset.id,n=w.querySelector('.cn').value.trim(),m=w.querySelector('.ct').value.trim();
@@ -89,9 +89,9 @@ async function postCm(btn){
   const c={n:n.slice(0,30),m:m.slice(0,500),d:Date.now()};
   btn.disabled=true;
   try{
-    const r=await fetch(`${db()}/comments/${id}.json`,{method:'POST',body:JSON.stringify(c)});
+    const r=await fetch(`${db()}/rest/v1/comments`,{method:'POST',headers:{...H(),Prefer:'return=minimal'},body:JSON.stringify({article:id,name:c.n,msg:c.m})});
     if(!r.ok)throw 0;
-    const k=(await r.json()).name;(C[id]??={})[k]=c;
+    (C[id]??=[]).push(c);
     localStorage.lastCm=Date.now();localStorage.cpseudo=n;
     document.querySelectorAll(`.cm[data-id="${id}"]`).forEach(x=>{x.querySelector('.cl').innerHTML=cmHtml(id)});
     w.querySelector('.ct').value=''
@@ -125,7 +125,7 @@ async function adminInit(){
   $('#login').style.display=S?'none':'block';$('#panel').style.display=S?'block':'none';
   if(!S){$('#repo').value=guess;return}
   try{const f=await api(P);if(f){D=JSON.parse(ub64(f.content));D.config??={db:''};D.articles??=[]}
-    await loadLikes();await loadComments();render();list();$('#db').value=D.config.db||''}catch(er){say('Erreur : '+er.message)}}
+    await loadLikes();await loadComments();render();list();$('#db').value=D.config.db||'';$('#dk').value=D.config.key||''}catch(er){say('Erreur : '+er.message)}}
 async function login(){
   S={repo:$('#repo').value.trim(),token:$('#tok').value.trim()};
   const r=await fetch('https://api.github.com/repos/'+S.repo,{headers:{Authorization:'Bearer '+S.token}});
@@ -149,7 +149,7 @@ function list(){$('#list').innerHTML=D.articles.map(a=>`<div>${e(a.title)} <smal
 function ed(id){const a=D.articles.find(k=>k.id==id);edit=id;$('#t').value=a.title;$('#c').value=a.cat;$('#x').value=a.text;$('#pub').textContent='Enregistrer les modifs';scrollTo(0,$('#admin').offsetTop)}
 async function del(id){if(!confirm('Supprimer ce sujet ?'))return;D.articles=D.articles.filter(a=>a.id!=id);try{await save('Suppression');say('Supprimé.')}catch(er){say('Erreur : '+er.message)}}
 function clearForm(){edit=null;['t','x','i'].forEach(k=>$('#'+k).value='');$('#pub').textContent='Publier'}
-async function saveDb(){D.config.db=$('#db').value.trim().replace(/\/$/,'');try{await save('Config likes');await loadLikes();await loadComments();render();say('✅ Likes partagés activés.')}catch(er){say('Erreur : '+er.message)}}
+async function saveDb(){D.config.db=$('#db').value.trim().replace(/\/$/,'');D.config.key=$('#dk').value.trim();try{await save('Config likes');await loadLikes();await loadComments();render();say('✅ Likes et commentaires activés.')}catch(er){say('Erreur : '+er.message)}}
 async function openF(){try{const f=await api($('#fp').value.trim());if(!f)return say('Fichier absent : il sera créé à l’enregistrement.');$('#fx').value=ub64(f.content);say('')}catch(er){say('Erreur : '+er.message)}}
 async function saveF(){try{const p=$('#fp').value.trim();await put(p,b64($('#fx').value),'Édition '+p);say('✅ Fichier enregistré.')}catch(er){say('Erreur : '+er.message)}}
 async function upF(inp){const f=inp.files[0];if(!f)return;
